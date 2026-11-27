@@ -1,0 +1,19 @@
+{
+  "name": "FinanceFlow",
+  "short_name": "FinanceFlow",
+  "description": "Personal Finance & Liquidity Flow Manager",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f8fafc",
+  "theme_color": "#ea580c",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

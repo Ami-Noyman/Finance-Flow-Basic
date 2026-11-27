@@ -1,6 +1,10 @@
 
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { Sidebar, Dashboard, TransactionList, RecurringManager, ForecastView, GoalsManager, Settings, AssetClassDashboard, Auth, HelpPanel } from '@useful-apps/shared/ui-components';
+import {
+  Sidebar, Dashboard, TransactionList, RecurringManager, ForecastView,
+  GoalsManager, Settings, AssetClassDashboard, Auth, HelpPanel,
+  MobileDashboard, MobileTransactionList, MobileRecurringManager
+} from '@useful-apps/shared/ui-components';
 import { Transaction, RecurringTransaction, Account, TransactionType, Frequency, AmountType, SmartCategoryBudget, Valuation, FinancialGoal, TransactionRule } from '@useful-apps/shared/types';
 import {
   fetchTransactions, createAccount as saveAccountToDb, batchCreateAccounts, updateAccountsLinks, fetchAccounts, fetchRecurring, createRecurring, batchCreateRecurring, fetchCategories, createCategory, batchCreateCategories, deleteAccount as deleteAccountFromDb, deleteRecurring, deleteTransaction as deleteTx, clearAllUserData, batchCreateTransactions,
@@ -8,14 +12,33 @@ import {
   fetchGoals, saveGoal, deleteGoal, batchCreateGoals, fetchRules, saveRule, deleteRule,
   initSupabase, isConfigured
 } from '@useful-apps/shared/services';
-import { ChevronDown, PiggyBank, ShieldCheck, LogOut, HelpCircle, Loader, CreditCard, Target, TrendingUp, RefreshCw, Zap } from 'lucide-react';
+import { ChevronDown, PiggyBank, ShieldCheck, LogOut, HelpCircle, Loader, CreditCard, Target, TrendingUp, RefreshCw, Zap, LayoutDashboard, List, Repeat, Monitor, Smartphone } from 'lucide-react';
 import { calculateNextDate, getSmartAmount, sortAccounts } from '@useful-apps/shared/utils';
 import { parseISO, format, startOfDay, isBefore, isSameDay, subMonths } from 'date-fns';
 import { Chat } from "@google/genai";
 
+const VIEW_MODE_OVERRIDE_KEY = 'financeflow_view_mode_override';
+
+const detectMobileOrTabletDevice = (): boolean => {
+  if (typeof window === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  const isMobileOrTabletUA = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile|Tablet/i.test(ua);
+  const isIPadOS = navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+  const isMobileOrTabletViewport = window.innerWidth <= 1024;
+  return isMobileOrTabletUA || isIPadOS || isMobileOrTabletViewport;
+};
+
 const App: React.FC = () => {
   const [session, setSession] = useState<any>(null);
   const [activeTab, setActiveTab] = useState('dashboard');
+  const [isMobileView, setIsMobileView] = useState<boolean>(() => {
+    try {
+      const override = sessionStorage.getItem(VIEW_MODE_OVERRIDE_KEY);
+      if (override === 'mobile') return true;
+      if (override === 'full') return false;
+    } catch (e) {}
+    return detectMobileOrTabletDevice();
+  });
   const [isSetup, setIsSetup] = useState(true);
   const [isHelpOpen, setIsHelpOpen] = useState(false);
   const [isRestoring, setIsRestoring] = useState(false);
@@ -144,12 +167,37 @@ const App: React.FC = () => {
     const handleTabChange = (e: any) => {
       if (e.detail) {
         const [tab] = e.detail.split(':');
+        if (!['dashboard', 'transactions', 'recurring'].includes(tab)) {
+          setIsMobileView(false);
+        }
         setActiveTab(tab);
       }
     };
     window.addEventListener('changeTab', handleTabChange);
     return () => window.removeEventListener('changeTab', handleTabChange);
   }, []);
+
+  useEffect(() => {
+    const handleResize = () => {
+      try {
+        const override = sessionStorage.getItem(VIEW_MODE_OVERRIDE_KEY);
+        if (override === 'mobile' || override === 'full') return;
+      } catch (e) {}
+      setIsMobileView(detectMobileOrTabletDevice());
+    };
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  const handleToggleViewMode = (targetMobile: boolean) => {
+    setIsMobileView(targetMobile);
+    try {
+      sessionStorage.setItem(VIEW_MODE_OVERRIDE_KEY, targetMobile ? 'mobile' : 'full');
+    } catch (e) {}
+    if (targetMobile && !['dashboard', 'transactions', 'recurring'].includes(activeTab)) {
+      setActiveTab('dashboard');
+    }
+  };
 
   useEffect(() => {
     const supabase = initSupabase();
@@ -407,6 +455,54 @@ const App: React.FC = () => {
     } catch (e: any) { alert("Restore failed: " + e.message); } finally { setIsRestoring(false); }
   };
 
+  const renderMobileContent = () => {
+    const sortedAccs = sortAccounts(accounts);
+    switch (activeTab) {
+      case 'transactions':
+        return (
+          <MobileTransactionList
+            transactions={transactions}
+            accounts={sortedAccs}
+            categories={categories}
+            rules={rules}
+            selectedAccountId={selectedAccountId}
+            onAddTransaction={handleAddTransaction}
+            onEditTransaction={handleEditTransaction}
+            onDeleteTransaction={handleDeleteTransaction}
+            onAddCategory={handleCreateCategory}
+          />
+        );
+      case 'recurring':
+        return (
+          <MobileRecurringManager
+            recurring={recurring}
+            accounts={sortedAccs}
+            categories={categories}
+            rules={rules}
+            transactions={transactions}
+            selectedAccountId={selectedAccountId}
+            onAddRecurring={handleAddRecurring}
+            onEditRecurring={handleEditRecurring}
+            onDeleteRecurring={handleDeleteRecurring}
+            onAddCategory={handleCreateCategory}
+            onManualProcess={() => processDueRecurring(recurring, transactions)}
+            onMoveSingle={handleMoveSingleRecurring}
+          />
+        );
+      case 'dashboard':
+      default:
+        return (
+          <MobileDashboard
+            transactions={transactions}
+            recurring={recurring}
+            accounts={sortedAccs}
+            selectedAccountId={selectedAccountId}
+            isHistoryLoaded={isHistoryLoaded}
+          />
+        );
+    }
+  };
+
   const renderContent = () => {
     const sortedAccs = sortAccounts(accounts);
     const commonProps = { transactions, recurring, categoryBudgets, accounts: sortedAccs, goals, selectedAccountId, valuations, rules, isHistoryLoaded };
@@ -442,6 +538,107 @@ const App: React.FC = () => {
   if (isLoading) return <div className="flex h-screen w-screen items-center justify-center bg-gray-50 flex-col gap-4 text-orange-600"> <div className="w-8 h-8 border-2 border-current border-t-transparent rounded-full animate-spin"></div> <div>Loading your flow...</div> </div>;
   if (!session) return <Auth onConfigured={() => setIsSetup(true)} />;
 
+  if (isMobileView) {
+    const mobileTab = ['dashboard', 'transactions', 'recurring'].includes(activeTab) ? activeTab : 'dashboard';
+    return (
+      <div className="flex flex-col h-screen bg-gray-50 overflow-hidden font-sans text-gray-900 relative">
+        {/* Mobile & Tablet Top Orange Header */}
+        <header className="bg-orange-600 border-b border-orange-700 px-4 py-3 flex justify-between items-center shadow-sm z-30 shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <h1 className="text-lg font-black text-white capitalize truncate">
+              {mobileTab}
+            </h1>
+            {(isDataLoading || !isHistoryLoaded) && (
+              <span className="flex items-center gap-1 px-2 py-0.5 bg-white/20 rounded-full text-[10px] font-black text-white uppercase tracking-wider animate-pulse shrink-0">
+                <RefreshCw size={10} className="animate-spin" />
+                Sync
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {/* Touch-friendly Account Filter Select */}
+            <select
+              value={selectedAccountId || ''}
+              onChange={(e) => setSelectedAccountId(e.target.value || null)}
+              className="bg-orange-700 text-white text-xs font-bold px-2.5 py-1.5 rounded-xl border border-orange-800 outline-none max-w-[140px] truncate cursor-pointer"
+              aria-label="Select Account"
+            >
+              <option value="">All Accounts</option>
+              {sortAccounts(accounts).map(acc => (
+                <option key={acc.id} value={acc.id}>
+                  {acc.name}
+                </option>
+              ))}
+            </select>
+
+            {/* Toggle to Full Desktop View */}
+            <button
+              onClick={() => handleToggleViewMode(false)}
+              className="flex items-center gap-1 bg-white/15 hover:bg-white/25 text-white px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all"
+              title="Switch to Full Desktop View"
+            >
+              <Monitor size={14} />
+              <span>Full View</span>
+            </button>
+
+            <button
+              onClick={handleLogout}
+              className="p-1.5 text-white/85 hover:text-white rounded-xl"
+              title="Logout"
+            >
+              <LogOut size={18} />
+            </button>
+          </div>
+        </header>
+
+        {/* Scrollable Mobile Content Area */}
+        <main className="flex-1 overflow-y-auto p-3.5" ref={mainContentRef}>
+          {renderMobileContent()}
+        </main>
+
+        {/* Mobile Bottom Navigation Bar */}
+        <nav className="bg-white border-t border-gray-200 px-3 py-2 grid grid-cols-3 gap-2 shadow-lg z-30 shrink-0">
+          <button
+            onClick={() => setActiveTab('dashboard')}
+            className={`flex flex-col items-center justify-center py-1.5 rounded-2xl transition-all ${
+              mobileTab === 'dashboard'
+                ? 'bg-orange-50 text-orange-600 font-black'
+                : 'text-gray-500 font-bold hover:bg-gray-50'
+            }`}
+          >
+            <LayoutDashboard size={20} />
+            <span className="text-[11px] mt-0.5">Dashboard</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('transactions')}
+            className={`flex flex-col items-center justify-center py-1.5 rounded-2xl transition-all ${
+              mobileTab === 'transactions'
+                ? 'bg-orange-50 text-orange-600 font-black'
+                : 'text-gray-500 font-bold hover:bg-gray-50'
+            }`}
+          >
+            <List size={20} />
+            <span className="text-[11px] mt-0.5">Transactions</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('recurring')}
+            className={`flex flex-col items-center justify-center py-1.5 rounded-2xl transition-all ${
+              mobileTab === 'recurring'
+                ? 'bg-orange-50 text-orange-600 font-black'
+                : 'text-gray-500 font-bold hover:bg-gray-50'
+            }`}
+          >
+            <Repeat size={20} />
+            <span className="text-[11px] mt-0.5">Recurring</span>
+          </button>
+        </nav>
+      </div>
+    );
+  }
+
   return (
     <div className="flex h-screen bg-gray-50 overflow-hidden font-sans text-gray-900 relative">
       <Sidebar activeTab={activeTab} setActiveTab={setActiveTab} />
@@ -458,6 +655,14 @@ const App: React.FC = () => {
             )}
           </h1>
           <div className="flex items-center gap-3">
+            <button
+              onClick={() => handleToggleViewMode(true)}
+              className="flex items-center gap-1.5 bg-white/15 hover:bg-white/25 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition-all"
+              title="Switch to Mobile View"
+            >
+              <Smartphone size={15} />
+              <span>Mobile View</span>
+            </button>
             <button onClick={() => setIsHelpOpen(true)} className="p-2 text-white/80 hover:text-white"><HelpCircle size={20} /></button>
             <div className="relative group">
               <div className="flex items-center gap-2 cursor-pointer bg-orange-700 px-3 py-1.5 rounded-lg border border-orange-800 text-white text-sm font-medium">
