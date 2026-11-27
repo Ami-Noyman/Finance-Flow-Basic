@@ -332,50 +332,60 @@ export const deleteAccount = async (id: string) => {
 };
 
 export const fetchTransactions = async (uid?: string, startDate?: string): Promise<Transaction[]> => {
-    try {
-        const { supabase, userId } = await getContext();
-        const targetUid = uid || userId;
-        
-        let allTransactions: Transaction[] = [];
-        let hasMore = true;
-        let page = 0;
-        const pageSize = 1000;
+    const { supabase, userId } = await getContext();
+    const targetUid = uid || userId;
 
-        while (hasMore) {
-            const from = page * pageSize;
-            const to = from + pageSize - 1;
+    const allTransactions: Transaction[] = [];
+    const seenIds = new Set<string>();
+    let hasMore = true;
+    let page = 0;
+    const pageSize = 1000;
 
-            let query = supabase
-                .from('transactions')
-                .select('*')
-                .eq('user_id', targetUid)
-                .order('date', { ascending: false })
-                .range(from, to);
+    while (hasMore) {
+        const from = page * pageSize;
+        const to = from + pageSize - 1;
 
-            if (startDate) {
-                query = query.gte('date', startDate);
+        let query = supabase
+            .from('transactions')
+            .select('*')
+            .eq('user_id', targetUid)
+            .order('date', { ascending: false })
+            .order('id', { ascending: false })
+            .range(from, to);
+
+        if (startDate) {
+            query = query.gte('date', startDate);
+        }
+
+        const { data, error } = await query;
+
+        if (error) {
+            const isSchemaError = ['42P01', 'PGRST204', 'PGRST205'].includes(error.code);
+            if (isSchemaError) {
+                console.warn(`Supabase: Table 'transactions' is not yet initialized in the DB. Returning empty array.`);
+                return [];
             }
+            console.error(`Fetch error in transactions (page ${page}):`, stringifyAny(error));
+            throw new Error(stringifyAny(error));
+        }
 
-            const data = await safeFetch<Transaction>(
-                query,
-                mapTransaction,
-                'transactions'
-            );
-
-            if (data && data.length > 0) {
-                allTransactions = [...allTransactions, ...data];
-                if (data.length < pageSize) {
-                    hasMore = false;
-                } else {
-                    page++;
-                }
-            } else {
-                hasMore = false;
+        const rows = data || [];
+        for (const row of rows) {
+            const tx = mapTransaction(row);
+            if (!seenIds.has(tx.id)) {
+                seenIds.add(tx.id);
+                allTransactions.push(tx);
             }
         }
 
-        return allTransactions;
-    } catch (e) { return []; }
+        if (rows.length < pageSize) {
+            hasMore = false;
+        } else {
+            page++;
+        }
+    }
+
+    return allTransactions;
 };
 
 export const createTransaction = async (t: Transaction) => {

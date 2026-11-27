@@ -269,6 +269,9 @@ const App: React.FC = () => {
       }
     } catch (e: any) {
       console.error("[App] loadData ERROR:", e);
+      if (!priorityOnly) {
+        throw e;
+      }
       return { recurring: [], transactions: [] };
     }
   };
