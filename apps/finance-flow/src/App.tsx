@@ -541,64 +541,109 @@ const App: React.FC = () => {
   if (isMobileView) {
     const mobileTab = ['dashboard', 'transactions', 'recurring'].includes(activeTab) ? activeTab : 'dashboard';
     return (
-      <div className="flex flex-col h-screen bg-gray-50 overflow-hidden font-sans text-gray-900 relative">
-        {/* Mobile & Tablet Top Orange Header */}
-        <header className="bg-orange-600 border-b border-orange-700 px-4 py-3 flex justify-between items-center shadow-sm z-30 shrink-0">
-          <div className="flex items-center gap-2 min-w-0">
-            <h1 className="text-lg font-black text-white capitalize truncate">
-              {mobileTab}
-            </h1>
-            {(isDataLoading || !isHistoryLoaded) && (
-              <span className="flex items-center gap-1 px-2 py-0.5 bg-white/20 rounded-full text-[10px] font-black text-white uppercase tracking-wider animate-pulse shrink-0">
-                <RefreshCw size={10} className="animate-spin" />
-                Sync
-              </span>
-            )}
+      <div
+        className="flex flex-col h-screen bg-gray-50 overflow-hidden font-sans text-gray-900 relative"
+        style={{ height: '100dvh' }}
+      >
+        {/* Mobile & Tablet Top Orange Header + Always-Visible Top Navigation Tabs */}
+        <header className="bg-orange-600 border-b border-orange-700 px-3.5 pt-2.5 pb-2 shadow-md z-40 shrink-0 space-y-2.5">
+          <div className="flex justify-between items-center gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <h1 className="text-base font-black text-white capitalize truncate">
+                {mobileTab}
+              </h1>
+              {(isDataLoading || !isHistoryLoaded) && (
+                <span className="flex items-center gap-1 px-2 py-0.5 bg-white/20 rounded-full text-[10px] font-black text-white uppercase tracking-wider animate-pulse shrink-0">
+                  <RefreshCw size={10} className="animate-spin" />
+                  Sync
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              {/* Touch-friendly Account Filter Select */}
+              <select
+                value={selectedAccountId || ''}
+                onChange={(e) => setSelectedAccountId(e.target.value || null)}
+                className="bg-orange-700 text-white text-xs font-bold px-2 py-1.5 rounded-xl border border-orange-800 outline-none max-w-[130px] truncate cursor-pointer"
+                aria-label="Select Account"
+              >
+                <option value="">All Accounts</option>
+                {sortAccounts(accounts).map(acc => (
+                  <option key={acc.id} value={acc.id}>
+                    {acc.name}
+                  </option>
+                ))}
+              </select>
+
+              {/* Toggle to Full Desktop View */}
+              <button
+                onClick={() => handleToggleViewMode(false)}
+                className="flex items-center gap-1 bg-white/15 hover:bg-white/25 text-white px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all"
+                title="Switch to Full Desktop View"
+              >
+                <Monitor size={14} />
+                <span>Full View</span>
+              </button>
+
+              <button
+                onClick={handleLogout}
+                className="p-1.5 text-white/85 hover:text-white rounded-xl"
+                title="Logout"
+              >
+                <LogOut size={18} />
+              </button>
+            </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            {/* Touch-friendly Account Filter Select */}
-            <select
-              value={selectedAccountId || ''}
-              onChange={(e) => setSelectedAccountId(e.target.value || null)}
-              className="bg-orange-700 text-white text-xs font-bold px-2.5 py-1.5 rounded-xl border border-orange-800 outline-none max-w-[140px] truncate cursor-pointer"
-              aria-label="Select Account"
-            >
-              <option value="">All Accounts</option>
-              {sortAccounts(accounts).map(acc => (
-                <option key={acc.id} value={acc.id}>
-                  {acc.name}
-                </option>
-              ))}
-            </select>
-
-            {/* Toggle to Full Desktop View */}
+          {/* Always-Visible Top 3-Tab Switcher (Never obscured by mobile browser bars) */}
+          <div className="grid grid-cols-3 gap-1.5 bg-orange-700/70 p-1 rounded-xl">
             <button
-              onClick={() => handleToggleViewMode(false)}
-              className="flex items-center gap-1 bg-white/15 hover:bg-white/25 text-white px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all"
-              title="Switch to Full Desktop View"
+              onClick={() => setActiveTab('dashboard')}
+              className={`flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-xs font-black transition-all ${
+                mobileTab === 'dashboard'
+                  ? 'bg-white text-orange-700 shadow-sm'
+                  : 'text-orange-100 hover:bg-white/10'
+              }`}
             >
-              <Monitor size={14} />
-              <span>Full View</span>
+              <LayoutDashboard size={14} />
+              <span>Dashboard</span>
             </button>
-
             <button
-              onClick={handleLogout}
-              className="p-1.5 text-white/85 hover:text-white rounded-xl"
-              title="Logout"
+              onClick={() => setActiveTab('transactions')}
+              className={`flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-xs font-black transition-all ${
+                mobileTab === 'transactions'
+                  ? 'bg-white text-orange-700 shadow-sm'
+                  : 'text-orange-100 hover:bg-white/10'
+              }`}
             >
-              <LogOut size={18} />
+              <List size={14} />
+              <span>Transactions</span>
+            </button>
+            <button
+              onClick={() => setActiveTab('recurring')}
+              className={`flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-xs font-black transition-all ${
+                mobileTab === 'recurring'
+                  ? 'bg-white text-orange-700 shadow-sm'
+                  : 'text-orange-100 hover:bg-white/10'
+              }`}
+            >
+              <Repeat size={14} />
+              <span>Recurring</span>
             </button>
           </div>
         </header>
 
         {/* Scrollable Mobile Content Area */}
-        <main className="flex-1 overflow-y-auto p-3.5" ref={mainContentRef}>
+        <main className="flex-1 overflow-y-auto p-3.5 pb-28" ref={mainContentRef}>
           {renderMobileContent()}
         </main>
 
-        {/* Mobile Bottom Navigation Bar */}
-        <nav className="bg-white border-t border-gray-200 px-3 py-2 grid grid-cols-3 gap-2 shadow-lg z-30 shrink-0">
+        {/* Fixed Mobile Bottom Navigation Bar (Pinned to visual viewport bottom) */}
+        <nav
+          className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 px-3 pt-2 grid grid-cols-3 gap-2 shadow-[0_-4px_12px_rgba(0,0,0,0.08)] z-40"
+          style={{ paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom))' }}
+        >
           <button
             onClick={() => setActiveTab('dashboard')}
             className={`flex flex-col items-center justify-center py-1.5 rounded-2xl transition-all ${
