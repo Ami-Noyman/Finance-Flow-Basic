@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import {
   RecurringTransaction, TransactionType, Frequency, Account,
   AmountType, Transaction, TransactionRule
@@ -574,10 +575,13 @@ export const MobileRecurringManager: React.FC<MobileRecurringManagerProps> = ({
         </div>
       )}
 
-      {/* Mobile Bottom-Sheet Commitment Modal */}
-      {isModalOpen && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-[100] flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl w-full max-w-lg max-h-[92vh] overflow-y-auto animate-fade-in">
+      {/* Mobile Top-Aligned Commitment Modal (Portaled to document.body) */}
+      {isModalOpen && createPortal(
+        <div
+          className="fixed inset-0 bg-slate-900/60 z-[9999] flex items-start justify-center p-2.5 pt-3 sm:pt-8 overflow-y-auto"
+          style={{ height: '100dvh' }}
+        >
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[92dvh] overflow-y-auto">
             <div className="p-4 border-b bg-gray-50 flex justify-between items-center sticky top-0 z-10">
               <h3 className="font-black text-base text-gray-800">
                 {editingId ? 'Edit Commitment' : 'New Commitment'}
@@ -883,7 +887,8 @@ export const MobileRecurringManager: React.FC<MobileRecurringManagerProps> = ({
               </button>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );
