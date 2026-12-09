@@ -6,7 +6,7 @@ import { generateFinancialInsight, createFinancialChatSession, hasValidApiKey } 
 import { Sparkles, Activity, MessageSquare, Send, Bot, User, Plus, Trash2, Sliders, PlayCircle, Settings2, Repeat, Target, Info, Calendar, Loader, CreditCard, AlertCircle, Clock } from 'lucide-react';
 import { addDays, format, parseISO, startOfDay, isSameDay, startOfMonth, endOfMonth, differenceInDays, addMonths, isBefore, addWeeks, addYears } from 'date-fns';
 import { formatCurrency } from '@useful-apps/shared/utils';
-import { calculateNextDate, getSmartAmount, getEffectiveCategoryBudget } from '@useful-apps/shared/utils';
+import { calculateNextDate, getNextAmountTypeAfterPost, getSmartAmount, getEffectiveCategoryBudget } from '@useful-apps/shared/utils';
 import { Chat } from "@google/genai";
 
 interface ForecastViewProps {
@@ -293,6 +293,7 @@ export const ForecastView: React.FC<ForecastViewProps> = ({
                     if (r.totalOccurrences && r.simProcessedCount >= r.totalOccurrences) return;
 
                     const amount = getSmartAmount(r, currentDate, transactions);
+                    r.amountType = getNextAmountTypeAfterPost(r.amountType);
                     if (targetAccountIds.includes(r.accountId)) { if (r.type === TransactionType.INCOME) runningBalance += amount; else runningBalance -= amount; }
                     if (r.toAccountId && targetAccountIds.includes(r.toAccountId)) runningBalance += amount;
                     if (checkingAccountIds.includes(r.accountId)) { if (r.type === TransactionType.INCOME) runningChecking += amount; else runningChecking -= amount; }
@@ -328,6 +329,7 @@ export const ForecastView: React.FC<ForecastViewProps> = ({
                         if (r.totalOccurrences && r.simProcessedCount >= r.totalOccurrences) return;
 
                         const baseAmt = getSmartAmount(r, currentDate, transactions);
+                        r.amountType = getNextAmountTypeAfterPost(r.amountType);
                         const scenarioAmt = s.recurringOverrides[r.id] !== undefined ? s.recurringOverrides[r.id] : baseAmt;
                         const reduction = (r.type === TransactionType.EXPENSE) ? (1 - s.expenseReduction / 100) : 1;
 

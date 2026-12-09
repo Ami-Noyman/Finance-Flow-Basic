@@ -476,12 +476,20 @@ export const MobileRecurringManager: React.FC<MobileRecurringManagerProps> = ({
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <h4 className="font-black text-sm text-gray-900 truncate">{getPayeeName(r)}</h4>
                       {r.amountType && r.amountType !== AmountType.FIXED && (
-                        <span className="px-1.5 py-0.5 rounded bg-brand-50 text-brand-700 text-[10px] font-black uppercase">
+                        <span
+                          className={`px-1.5 py-0.5 rounded text-[10px] font-black uppercase ${
+                            r.amountType === AmountType.FIXED_THEN_AVERAGE || r.amountType === AmountType.FIXED_THEN_LAST_YEAR
+                              ? 'bg-orange-100 text-orange-700'
+                              : 'bg-brand-50 text-brand-700'
+                          }`}
+                        >
                           {r.amountType === AmountType.AVERAGE
                             ? 'Smart Avg'
                             : r.amountType === AmountType.LAST_YEAR
                             ? 'Smart YoY'
-                            : 'Override'}
+                            : r.amountType === AmountType.FIXED_THEN_LAST_YEAR
+                            ? 'Override → YoY'
+                            : 'Override → Avg'}
                         </span>
                       )}
                     </div>
@@ -740,7 +748,13 @@ export const MobileRecurringManager: React.FC<MobileRecurringManagerProps> = ({
                   <label className="block text-[10px] font-black text-gray-500 uppercase mb-1 ml-1 flex items-center justify-between">
                     <span>Amount</span>
                     <select
-                      value={amountType === AmountType.FIXED_THEN_AVERAGE ? AmountType.AVERAGE : amountType}
+                      value={
+                        amountType === AmountType.FIXED_THEN_AVERAGE
+                          ? AmountType.AVERAGE
+                          : amountType === AmountType.FIXED_THEN_LAST_YEAR
+                          ? AmountType.LAST_YEAR
+                          : amountType
+                      }
                       onChange={(e) => setAmountType(e.target.value as AmountType)}
                       className={`text-[10px] font-black uppercase outline-none py-0.5 px-1.5 rounded border cursor-pointer ${
                         amountType === AmountType.FIXED
@@ -763,29 +777,37 @@ export const MobileRecurringManager: React.FC<MobileRecurringManagerProps> = ({
                       const val = e.target.value;
                       setAmount(val);
                       if (val !== originalAmount && amountType === AmountType.AVERAGE) {
-                        setAmountType(AmountType.FIXED_THEN_AVERAGE as AmountType);
+                        setAmountType(AmountType.FIXED_THEN_AVERAGE);
                       } else if (val === originalAmount && amountType === AmountType.FIXED_THEN_AVERAGE) {
                         setAmountType(AmountType.AVERAGE);
                       } else if (val !== originalAmount && amountType === AmountType.LAST_YEAR) {
-                        setAmountType(AmountType.FIXED);
+                        setAmountType(AmountType.FIXED_THEN_LAST_YEAR);
+                      } else if (val === originalAmount && amountType === AmountType.FIXED_THEN_LAST_YEAR) {
+                        setAmountType(AmountType.LAST_YEAR);
                       }
                     }}
                     className={`w-full p-2.5 border rounded-xl text-sm outline-none focus:ring-2 focus:ring-brand-500 font-black ${
-                      amountType === AmountType.FIXED_THEN_AVERAGE
+                      amountType === AmountType.FIXED_THEN_AVERAGE || amountType === AmountType.FIXED_THEN_LAST_YEAR
                         ? 'border-orange-300 bg-orange-50 text-orange-900'
                         : 'border-gray-200'
                     }`}
                   />
-                  {amountType === AmountType.FIXED_THEN_AVERAGE && (
-                    <div className="mt-1 flex items-center justify-between">
-                      <span className="text-[10px] text-orange-600 font-bold">Override next only</span>
+                  {(amountType === AmountType.FIXED_THEN_AVERAGE || amountType === AmountType.FIXED_THEN_LAST_YEAR) && (
+                    <div className="mt-1 flex items-center justify-between gap-1">
+                      <span className="text-[10px] text-orange-600 font-bold">
+                        Next only → {amountType === AmountType.FIXED_THEN_LAST_YEAR ? 'Smart YoY' : 'Smart Avg'}
+                      </span>
                       <button
                         type="button"
                         onClick={() => {
-                          setAmountType(AmountType.AVERAGE);
+                          setAmountType(
+                            amountType === AmountType.FIXED_THEN_LAST_YEAR
+                              ? AmountType.LAST_YEAR
+                              : AmountType.AVERAGE
+                          );
                           setAmount(originalAmount);
                         }}
-                        className="text-[10px] font-black text-orange-700 underline"
+                        className="text-[10px] font-black text-orange-700 underline shrink-0"
                       >
                         Revert
                       </button>

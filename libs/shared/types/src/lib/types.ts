@@ -19,7 +19,8 @@ export enum AmountType {
   FIXED = 'fixed',
   AVERAGE = 'average',
   LAST_YEAR = 'last_year',
-  FIXED_THEN_AVERAGE = 'fixed_then_average'
+  FIXED_THEN_AVERAGE = 'fixed_then_average',
+  FIXED_THEN_LAST_YEAR = 'fixed_then_last_year'
 }
 
 export interface Valuation {

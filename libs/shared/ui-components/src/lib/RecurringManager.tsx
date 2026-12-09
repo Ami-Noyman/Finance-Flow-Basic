@@ -445,7 +445,26 @@ export const RecurringManager: React.FC<RecurringManagerProps> = ({
                       )}
                     </td>
                     <td className="p-3">
-                      <div className="font-bold text-xs text-gray-900 leading-tight">{getPayeeName(r)}</div>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <div className="font-bold text-xs text-gray-900 leading-tight">{getPayeeName(r)}</div>
+                        {r.amountType && r.amountType !== AmountType.FIXED && (
+                          <span
+                            className={`px-1.5 py-0.5 rounded text-[9px] font-black uppercase ${
+                              r.amountType === AmountType.FIXED_THEN_AVERAGE || r.amountType === AmountType.FIXED_THEN_LAST_YEAR
+                                ? 'bg-orange-100 text-orange-700'
+                                : 'bg-brand-50 text-brand-700'
+                            }`}
+                          >
+                            {r.amountType === AmountType.AVERAGE
+                              ? 'Smart Avg'
+                              : r.amountType === AmountType.LAST_YEAR
+                              ? 'Smart YoY'
+                              : r.amountType === AmountType.FIXED_THEN_LAST_YEAR
+                              ? 'Override → YoY'
+                              : 'Override → Avg'}
+                          </span>
+                        )}
+                      </div>
                       {r.notes && <div className="text-[9px] text-gray-400 italic truncate max-w-[200px]">{r.notes}</div>}
                       {r.totalOccurrences && (
                         <div className="text-[9px] font-black text-brand-600 uppercase mt-1 flex items-center gap-1">
@@ -665,11 +684,15 @@ export const RecurringManager: React.FC<RecurringManagerProps> = ({
                   <label className="block text-xs font-black text-gray-500 uppercase mb-1.5 ml-1 tracking-widest flex items-center justify-between">
                     <span>Amount</span>
                     <div className="flex items-center gap-2">
-                      {amountType === AmountType.FIXED_THEN_AVERAGE && (
+                      {(amountType === AmountType.FIXED_THEN_AVERAGE || amountType === AmountType.FIXED_THEN_LAST_YEAR) && (
                         <button
                           type="button"
                           onClick={() => {
-                            setAmountType(AmountType.AVERAGE);
+                            setAmountType(
+                              amountType === AmountType.FIXED_THEN_LAST_YEAR
+                                ? AmountType.LAST_YEAR
+                                : AmountType.AVERAGE
+                            );
                             setAmount(originalAmount);
                           }}
                           className="flex items-center gap-1 bg-orange-100 text-orange-600 px-2 py-1 rounded text-[9px] font-black uppercase hover:bg-orange-200 transition-colors"
@@ -678,7 +701,13 @@ export const RecurringManager: React.FC<RecurringManagerProps> = ({
                         </button>
                       )}
                       <select
-                        value={amountType === AmountType.FIXED_THEN_AVERAGE ? AmountType.AVERAGE : amountType}
+                        value={
+                          amountType === AmountType.FIXED_THEN_AVERAGE
+                            ? AmountType.AVERAGE
+                            : amountType === AmountType.FIXED_THEN_LAST_YEAR
+                            ? AmountType.LAST_YEAR
+                            : amountType
+                        }
                         onChange={(e) => setAmountType(e.target.value as AmountType)}
                         className={`text-[10px] font-black uppercase tracking-widest outline-none py-1 px-2 rounded-lg border cursor-pointer transition-colors ${
                           amountType === AmountType.FIXED ? 'bg-slate-100 border-slate-200 text-slate-600' : 'bg-brand-50 border-brand-200 text-brand-600'
@@ -700,20 +729,22 @@ export const RecurringManager: React.FC<RecurringManagerProps> = ({
                       const val = e.target.value;
                       setAmount(val);
                       if (val !== originalAmount && amountType === AmountType.AVERAGE) {
-                        setAmountType(AmountType.FIXED_THEN_AVERAGE as AmountType);
+                        setAmountType(AmountType.FIXED_THEN_AVERAGE);
                       } else if (val === originalAmount && amountType === AmountType.FIXED_THEN_AVERAGE) {
                         setAmountType(AmountType.AVERAGE);
                       } else if (val !== originalAmount && amountType === AmountType.LAST_YEAR) {
-                        setAmountType(AmountType.FIXED);
+                        setAmountType(AmountType.FIXED_THEN_LAST_YEAR);
+                      } else if (val === originalAmount && amountType === AmountType.FIXED_THEN_LAST_YEAR) {
+                        setAmountType(AmountType.LAST_YEAR);
                       }
                     }}
                     className={`w-full p-2.5 border rounded-lg text-sm outline-none focus:ring-2 focus:ring-brand-500 font-black transition-colors ${
-                       amountType === AmountType.FIXED_THEN_AVERAGE ? 'border-orange-300 bg-orange-50 text-orange-900' : 'border-gray-200'
+                       amountType === AmountType.FIXED_THEN_AVERAGE || amountType === AmountType.FIXED_THEN_LAST_YEAR ? 'border-orange-300 bg-orange-50 text-orange-900' : 'border-gray-200'
                     }`}
                   />
-                  {amountType === AmountType.FIXED_THEN_AVERAGE && (
+                  {(amountType === AmountType.FIXED_THEN_AVERAGE || amountType === AmountType.FIXED_THEN_LAST_YEAR) && (
                     <p className="text-[10px] text-orange-600 font-medium mt-1 ml-1 leading-tight">
-                      System will use this exact manual sum for the next occurrence, then revert to auto-calculating.
+                      System will use this exact manual sum for the next occurrence, then revert to {amountType === AmountType.FIXED_THEN_LAST_YEAR ? 'Smart YoY' : 'Smart Avg'}.
                     </p>
                   )}
                 </div>

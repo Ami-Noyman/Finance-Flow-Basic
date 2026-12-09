@@ -13,7 +13,7 @@ import {
   initSupabase, isConfigured
 } from '@useful-apps/shared/services';
 import { ChevronDown, PiggyBank, ShieldCheck, LogOut, HelpCircle, Loader, CreditCard, Target, TrendingUp, RefreshCw, Zap, LayoutDashboard, List, Repeat, Monitor, Smartphone } from 'lucide-react';
-import { calculateNextDate, getSmartAmount, sortAccounts } from '@useful-apps/shared/utils';
+import { calculateNextDate, getNextAmountTypeAfterPost, getSmartAmount, sortAccounts } from '@useful-apps/shared/utils';
 import { parseISO, format, startOfDay, isBefore, isSameDay, subMonths } from 'date-fns';
 import { Chat } from "@google/genai";
 
@@ -122,7 +122,7 @@ const App: React.FC = () => {
         r.nextDueDate = format(nextDue, 'yyyy-MM-dd');
         r.occurrencesProcessed = processedCount;
         
-        if (r.amountType === 'fixed_then_average') r.amountType = 'average';
+        r.amountType = getNextAmountTypeAfterPost(r.amountType);
 
         if (r.totalOccurrences && processedCount >= r.totalOccurrences) {
           r.isActive = false;
@@ -424,7 +424,7 @@ const App: React.FC = () => {
       nextDueDate: format(newNextDue, 'yyyy-MM-dd'),
       occurrencesProcessed: updatedCount,
       isActive: isNowActive,
-      amountType: r.amountType === 'fixed_then_average' ? ('average' as any) : r.amountType
+      amountType: getNextAmountTypeAfterPost(r.amountType)
     };
 
     try {

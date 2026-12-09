@@ -5,7 +5,7 @@ import {
 } from 'recharts';
 import { Transaction, TransactionType, Account, RecurringTransaction } from '@useful-apps/shared/types';
 import { Activity, Wallet, Info, AlertTriangle, ArrowRight, X, Database, Server, RefreshCw, BarChart3 } from 'lucide-react';
-import { formatCurrency, calculateNextDate, getSmartAmount, sortAccounts, calculateBalanceAlerts } from '@useful-apps/shared/utils';
+import { formatCurrency, calculateNextDate, getNextAmountTypeAfterPost, getSmartAmount, sortAccounts, calculateBalanceAlerts } from '@useful-apps/shared/utils';
 import { addDays, format, parseISO, startOfDay, subDays } from 'date-fns';
 import { checkTableHealth } from '@useful-apps/shared/services';
 
@@ -193,6 +193,7 @@ export const MobileDashboard: React.FC<MobileDashboardProps> = ({
       activeRecs.forEach(r => {
         if (r.nextStr === dStr) {
           const amt = getSmartAmount(r, d, transactions);
+          r.amountType = getNextAmountTypeAfterPost(r.amountType);
           if (targetAccountIds.includes(r.accountId)) {
             if (r.type === TransactionType.INCOME) forecastBals[r.accountId] += amt;
             else forecastBals[r.accountId] -= amt;

@@ -57,8 +57,19 @@ export const calculateNextDate = (
   }
 };
 
+export const getNextAmountTypeAfterPost = (amountType?: AmountType): AmountType | undefined => {
+  if (amountType === AmountType.FIXED_THEN_AVERAGE) return AmountType.AVERAGE;
+  if (amountType === AmountType.FIXED_THEN_LAST_YEAR) return AmountType.LAST_YEAR;
+  return amountType;
+};
+
 export const getSmartAmount = (r: RecurringTransaction, targetDate: Date, history: Transaction[]): number => {
-  if (!r.amountType || r.amountType === AmountType.FIXED || r.amountType === AmountType.FIXED_THEN_AVERAGE) return r.amount;
+  if (
+    !r.amountType ||
+    r.amountType === AmountType.FIXED ||
+    r.amountType === AmountType.FIXED_THEN_AVERAGE ||
+    r.amountType === AmountType.FIXED_THEN_LAST_YEAR
+  ) return r.amount;
   const matches = history.filter(t => (t.payee === r.payee || (t as any).description === r.payee) && t.type === r.type);
   if (r.amountType === AmountType.AVERAGE) {
       if (matches.length === 0) return r.amount;
@@ -86,15 +97,17 @@ export const calculateRemainingCommittedSpend = (category: string, recurring: Re
     let committedTotal = 0;
 
     recurring.filter(r => r.isActive && r.category === category && r.type === 'expense').forEach(r => {
-        let simDate = parseISO(r.nextDueDate);
-        let processedCount = r.occurrencesProcessed || 0;
+        const simRec = { ...r };
+        let simDate = parseISO(simRec.nextDueDate);
+        let processedCount = simRec.occurrencesProcessed || 0;
         
         // Walk through the occurrences for the remainder of this month
         while ((isBefore(simDate, monthEnd) || isSameDay(simDate, monthEnd)) && (!isBefore(simDate, today))) {
-            if (r.totalOccurrences && processedCount >= r.totalOccurrences) break;
+            if (simRec.totalOccurrences && processedCount >= simRec.totalOccurrences) break;
             
-            committedTotal += getSmartAmount(r, simDate, history);
-            simDate = calculateNextDate(simDate, r.frequency, r.customInterval, r.customUnit);
+            committedTotal += getSmartAmount(simRec, simDate, history);
+            simRec.amountType = getNextAmountTypeAfterPost(simRec.amountType);
+            simDate = calculateNextDate(simDate, simRec.frequency, simRec.customInterval, simRec.customUnit);
             processedCount++;
         }
     });
@@ -203,6 +216,7 @@ export const calculateBalanceAlerts = (
                 if (r.totalOccurrences && r.simProcessedCount >= r.totalOccurrences) return;
 
                 const amount = getSmartAmount(r, simDate, transactions);
+                r.amountType = getNextAmountTypeAfterPost(r.amountType);
                 if (r.type === TransactionType.INCOME) workingBalances[r.accountId] += amount;
                 else if (r.type === TransactionType.EXPENSE) workingBalances[r.accountId] -= amount;
                 else if (r.type === TransactionType.TRANSFER && r.toAccountId) {

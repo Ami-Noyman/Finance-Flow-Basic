@@ -8,7 +8,7 @@ import { Transaction, TransactionType, Account, RecurringTransaction, SmartCateg
 import { TrendingUp, TrendingDown, Activity, Wallet, Zap, Info, AlertCircle, Target, Sparkles, AlertTriangle, ArrowRight, X, Database, Server, RefreshCw, LayoutGrid, Layers, BarChart3, Search } from 'lucide-react';
 import { formatCurrency } from '@useful-apps/shared/utils';
 import { addDays, format, parseISO, startOfDay, subDays, isSameDay, startOfMonth, endOfMonth, isWithinInterval, subMonths, startOfYear, endOfYear } from 'date-fns';
-import { calculateNextDate, getSmartAmount, sortAccounts, calculateBalanceAlerts } from '@useful-apps/shared/utils';
+import { calculateNextDate, getNextAmountTypeAfterPost, getSmartAmount, sortAccounts, calculateBalanceAlerts } from '@useful-apps/shared/utils';
 import { analyzeAnomalies, hasValidApiKey } from '@useful-apps/shared/services';
 import { checkTableHealth } from '@useful-apps/shared/services';
 
@@ -229,6 +229,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ transactions, recurring, c
       activeRecs.forEach(r => {
         if (r.nextStr === dStr) {
           const amt = getSmartAmount(r, d, transactions);
+          r.amountType = getNextAmountTypeAfterPost(r.amountType);
           if (targetAccountIds.includes(r.accountId)) { if (r.type === TransactionType.INCOME) forecastBals[r.accountId] += amt; else forecastBals[r.accountId] -= amt; }
           if (r.toAccountId && targetAccountIds.includes(r.toAccountId)) forecastBals[r.toAccountId] += amt;
           const updatedDate = calculateNextDate(parseISO(r.nextStr), r.frequency, r.customInterval, r.customUnit);
