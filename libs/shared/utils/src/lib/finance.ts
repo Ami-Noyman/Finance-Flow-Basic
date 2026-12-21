@@ -1,6 +1,6 @@
 
 import { RecurringTransaction, Transaction, Frequency, AmountType, SmartCategoryBudget, Account, BalanceAlert, TransactionType, Valuation, FinancialGoal, TransactionRule } from '@useful-apps/shared/types';
-import { addDays, addWeeks, addMonths, addYears, parseISO, startOfMonth, endOfMonth, isWithinInterval, format, subMonths, differenceInCalendarMonths, isBefore, isSameDay, startOfDay } from 'date-fns';
+import { addDays, addWeeks, addMonths, addYears, parseISO, startOfMonth, endOfMonth, isWithinInterval, format, subMonths, differenceInCalendarMonths, differenceInCalendarDays, isBefore, isSameDay, startOfDay } from 'date-fns';
 
 /**
  * Sorts accounts by priority: Checking (עו״ש) -> Credit Cards -> Cash -> Others
@@ -250,4 +250,24 @@ export const calculateBalanceAlerts = (
     }
 
     return alerts;
+};
+
+export const PAST_DATE_WARNING_DAYS = 60;
+
+/**
+ * Returns how many calendar days in the past `dateStr` is when it exceeds
+ * `thresholdDays` (and differs from `originalDate` when editing an existing entry),
+ * or `null` if no warning is needed.
+ */
+export const getPastDateWarningDays = (
+  dateStr: string,
+  originalDate?: string | null,
+  thresholdDays: number = PAST_DATE_WARNING_DAYS
+): number | null => {
+  if (!dateStr) return null;
+  if (originalDate && dateStr === originalDate) return null;
+  const parsed = parseISO(dateStr);
+  if (Number.isNaN(parsed.getTime())) return null;
+  const daysAgo = differenceInCalendarDays(startOfDay(new Date()), startOfDay(parsed));
+  return daysAgo > thresholdDays ? daysAgo : null;
 };

@@ -3,10 +3,10 @@ import { createPortal } from 'react-dom';
 import { Transaction, TransactionType, Account, TransactionRule } from '@useful-apps/shared/types';
 import {
   Plus, Trash2, Search, Edit2, ArrowRightLeft, CheckSquare, Square,
-  Filter, RotateCcw, RefreshCw, X
+  Filter, RotateCcw, RefreshCw, X, AlertTriangle
 } from 'lucide-react';
 import { categorizeTransaction } from '@useful-apps/shared/services';
-import { formatCurrency, sortAccounts } from '@useful-apps/shared/utils';
+import { formatCurrency, sortAccounts, getPastDateWarningDays } from '@useful-apps/shared/utils';
 import { format, subMonths, startOfMonth } from 'date-fns';
 
 export interface MobileTransactionListProps {
@@ -36,6 +36,7 @@ export const MobileTransactionList: React.FC<MobileTransactionListProps> = ({
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [originalDate, setOriginalDate] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [showFilters, setShowFilters] = useState(false);
 
@@ -142,6 +143,7 @@ export const MobileTransactionList: React.FC<MobileTransactionListProps> = ({
 
   const resetForm = () => {
     setEditingId(null);
+    setOriginalDate(null);
     setAmount('');
     setPayee('');
     setNotes('');
@@ -168,6 +170,7 @@ export const MobileTransactionList: React.FC<MobileTransactionListProps> = ({
 
   const openEdit = (t: Transaction) => {
     setEditingId(t.id);
+    setOriginalDate(t.date);
     setAmount(t.amount.toString());
     setPayee(t.payee || (t as any).description || '');
     setType(t.type);
@@ -186,9 +189,21 @@ export const MobileTransactionList: React.FC<MobileTransactionListProps> = ({
     setIsModalOpen(true);
   };
 
+  const pastDateWarningDays = useMemo(
+    () => getPastDateWarningDays(date, originalDate),
+    [date, originalDate]
+  );
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!amount || !payee || !formAccountId) return;
+
+    if (pastDateWarningDays !== null) {
+      const confirmed = window.confirm(
+        `Warning: The selected date (${date}) is ${pastDateWarningDays} days in the past.\n\nPlease double-check the month and year. Are you sure you want to save this transaction on ${date}?`
+      );
+      if (!confirmed) return;
+    }
 
     let finalCategory = category === 'Other' ? customCategory : category;
 
@@ -644,10 +659,23 @@ export const MobileTransactionList: React.FC<MobileTransactionListProps> = ({
                     required
                     value={date}
                     onChange={e => setDate(e.target.value)}
-                    className="w-full p-2.5 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-brand-500 outline-none font-bold"
+                    className={`w-full p-2.5 border rounded-xl text-sm focus:ring-2 outline-none font-bold ${
+                      pastDateWarningDays !== null
+                        ? 'border-amber-400 bg-amber-50/50 focus:ring-amber-500'
+                        : 'border-gray-200 focus:ring-brand-500'
+                    }`}
                   />
                 </div>
               </div>
+
+              {pastDateWarningDays !== null && (
+                <div className="flex items-start gap-2 p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold">
+                  <AlertTriangle size={16} className="text-amber-600 shrink-0 mt-0.5" />
+                  <span>
+                    Date <strong>{date}</strong> is <strong>{pastDateWarningDays} days</strong> in the past. Please double-check the month and year before saving.
+                  </span>
+                </div>
+              )}
 
               <div className="relative" ref={payeeRef}>
                 <label className="block text-[10px] font-black text-gray-500 uppercase mb-1 ml-1">Payee</label>

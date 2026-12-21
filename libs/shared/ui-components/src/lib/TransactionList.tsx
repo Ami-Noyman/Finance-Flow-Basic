@@ -1,11 +1,10 @@
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { Transaction, TransactionType, Account, TransactionRule } from '@useful-apps/shared/types';
-import { Plus, Trash2, Search, ArrowUpCircle, ArrowDownCircle, Edit2, ArrowRightLeft, ArrowRight, CheckSquare, Square, Filter, X, Calendar, DollarSign, Repeat, StickyNote, RotateCcw, Zap, RefreshCw, ChevronDown } from 'lucide-react';
+import { Plus, Trash2, Search, ArrowUpCircle, ArrowDownCircle, Edit2, ArrowRightLeft, ArrowRight, CheckSquare, Square, Filter, X, Calendar, DollarSign, Repeat, StickyNote, RotateCcw, Zap, RefreshCw, ChevronDown, AlertTriangle } from 'lucide-react';
 import { categorizeTransaction } from '@useful-apps/shared/services';
-import { formatCurrency } from '@useful-apps/shared/utils';
+import { formatCurrency, sortAccounts, getPastDateWarningDays } from '@useful-apps/shared/utils';
 import { format, subMonths, startOfMonth, parseISO } from 'date-fns';
-import { sortAccounts } from '@useful-apps/shared/utils';
 
 interface TransactionListProps {
   transactions: Transaction[];
@@ -34,6 +33,7 @@ export const TransactionList: React.FC<TransactionListProps> = ({
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [originalDate, setOriginalDate] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [showFilters, setShowFilters] = useState(false);
 
@@ -150,9 +150,21 @@ export const TransactionList: React.FC<TransactionListProps> = ({
     setIsModalOpen(true);
   };
 
+  const pastDateWarningDays = useMemo(
+    () => getPastDateWarningDays(date, originalDate),
+    [date, originalDate]
+  );
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!amount || !payee || !formAccountId) return;
+
+    if (pastDateWarningDays !== null) {
+      const confirmed = window.confirm(
+        `Warning: The selected date (${date}) is ${pastDateWarningDays} days in the past.\n\nPlease double-check the month and year. Are you sure you want to save this transaction on ${date}?`
+      );
+      if (!confirmed) return;
+    }
 
     let finalCategory = category === 'Other' ? customCategory : category;
 
@@ -190,7 +202,7 @@ export const TransactionList: React.FC<TransactionListProps> = ({
   };
 
   const resetForm = () => {
-    setEditingId(null); setAmount(''); setPayee(''); setNotes(''); setCategory(''); setCustomCategory(''); setType(TransactionType.EXPENSE); setDate(format(new Date(), 'yyyy-MM-dd')); setToAccountId(''); setIsReconciled(false); setMakeRecurring(false);
+    setEditingId(null); setOriginalDate(null); setAmount(''); setPayee(''); setNotes(''); setCategory(''); setCustomCategory(''); setType(TransactionType.EXPENSE); setDate(format(new Date(), 'yyyy-MM-dd')); setToAccountId(''); setIsReconciled(false); setMakeRecurring(false);
     setPayeeSuggestions([]); setShowPayeeSuggestions(false);
     setCategorySuggestions([]); setShowCategorySuggestions(false);
   };
@@ -268,6 +280,7 @@ export const TransactionList: React.FC<TransactionListProps> = ({
 
   const openEdit = (t: Transaction) => {
     setEditingId(t.id);
+    setOriginalDate(t.date);
     setAmount(t.amount.toString());
     setPayee(t.payee || (t as any).description || '');
     setType(t.type);
@@ -422,8 +435,17 @@ export const TransactionList: React.FC<TransactionListProps> = ({
             <form onSubmit={handleSubmit} className="p-6 space-y-5">
               <div className="grid grid-cols-2 gap-5">
                 <div><label className="block text-[10px] font-black text-gray-500 uppercase mb-1.5 ml-1">Flow Type</label><select value={type} onChange={e => setType(e.target.value as any)} className="w-full p-2.5 border border-gray-200 rounded-lg text-sm bg-white focus:ring-2 focus:ring-brand-500 outline-none font-bold"><option value={TransactionType.EXPENSE}>Expense (-)</option><option value={TransactionType.INCOME}>Income (+)</option><option value={TransactionType.TRANSFER}>Transfer (⇄)</option></select></div>
-                <div><label className="block text-[10px] font-black text-gray-500 uppercase mb-1.5 ml-1">Effective Date</label><input type="date" required value={date} onChange={e => setDate(e.target.value)} className="w-full p-2.5 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-brand-500 outline-none font-bold" /></div>
+                <div><label className="block text-[10px] font-black text-gray-500 uppercase mb-1.5 ml-1">Effective Date</label><input type="date" required value={date} onChange={e => setDate(e.target.value)} className={`w-full p-2.5 border rounded-lg text-sm focus:ring-2 outline-none font-bold ${pastDateWarningDays !== null ? 'border-amber-400 bg-amber-50/50 focus:ring-amber-500' : 'border-gray-200 focus:ring-brand-500'}`} /></div>
               </div>
+
+              {pastDateWarningDays !== null && (
+                <div className="flex items-start gap-2.5 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold">
+                  <AlertTriangle size={16} className="text-amber-600 shrink-0 mt-0.5" />
+                  <span>
+                    Date <strong>{date}</strong> is <strong>{pastDateWarningDays} days</strong> in the past. Please double-check the month and year before saving.
+                  </span>
+                </div>
+              )}
 
               <div className="grid grid-cols-2 gap-5">
                 <div className="col-span-1 relative" ref={payeeRef}>
